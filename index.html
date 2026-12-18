@@ -4142,8 +4142,8 @@ function renderPilihanMapelDanKelasGuru() {
   var kelasBox = document.getElementById('guru-kelas-checkboxes');
   if (!mapelBox || !kelasBox) return;
 
-  // Kumpulkan daftar Mapel unik dari preset SD + daftar_pelajaran yang sudah ada
-  var mapelSet = new Set([
+  // Kumpulkan daftar Mapel unik (case-insensitive) tanpa duplikat
+  var mapelDefault = [
     'GURU KELAS (SEMUA MAPEL)',
     'PAIBP',
     'Pendidikan Pancasila',
@@ -4158,13 +4158,27 @@ function renderPilihanMapelDanKelasGuru() {
     'Bahasa Inggris',
     'Muatan Lokal',
     'KKA'
-  ]);
+  ];
+  var mapelMap = new Map();
+  mapelDefault.forEach(function(m) {
+    mapelMap.set(m.trim().toUpperCase(), m.trim());
+  });
   (dataPelajaranAdminCache || []).forEach(function(p) {
     if (p.judul) {
       var j = String(p.judul).split('-')[0].trim();
-      if (j && j.length < 40) mapelSet.add(j);
+      if (!j || j.length >= 40) return;
+      var jUp = j.toUpperCase();
+      // Lewati jika sudah ada di map (misal 'MATEMATIKA' vs 'Matematika' atau mengandung singkatan default)
+      var sudahAda = mapelMap.has(jUp) || Array.from(mapelMap.keys()).some(function(k) {
+        if (k === 'GURU KELAS (SEMUA MAPEL)') return false;
+        return jUp === k || jUp.indexOf('(' + k + ')') > -1 || (k.length >= 4 && jUp.indexOf(k) > -1);
+      });
+      if (!sudahAda) {
+        mapelMap.set(jUp, j);
+      }
     }
   });
+  var mapelSet = new Set(Array.from(mapelMap.values()));
 
   // Kumpulkan daftar Kelas unik dari siswa + daftar_pelajaran + default Kelas 1-6
   var kelasSet = new Set(['SEMUA KELAS']);
