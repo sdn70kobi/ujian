@@ -1654,8 +1654,13 @@
 
     <div class="adm-card">
       <div class="adm-card-hdr">
-        <span class="adm-card-title">Daftar Peserta Siswa</span>
-        <button onclick="loadSiswaAdmin()" class="adm-btn adm-btn-cyan adm-btn-sm"><i class="fa fa-sync"></i> Refresh</button>
+        <span class="adm-card-title">Daftar Peserta Siswa <span id="info-jumlah-siswa-kelas" style="font-size:0.78rem;color:var(--text-sec);font-weight:600;margin-left:6px;"></span></span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="filter-siswa-kelas" class="adm-fc" style="width:auto;padding:6px 12px;font-size:0.82rem;" onchange="renderTabelSiswaAdmin()">
+            <option value="">-- Semua Kelas --</option>
+          </select>
+          <button onclick="loadSiswaAdmin()" class="adm-btn adm-btn-cyan adm-btn-sm"><i class="fa fa-sync"></i> Refresh</button>
+        </div>
       </div>
       <div class="adm-table-wrap">
         <table class="adm-table">
@@ -4008,10 +4013,63 @@ async function loadSiswaAdmin() {
     });
   }
   document.getElementById('stat-siswa').innerText = dataSiswaAdminCache.length;
-  var tbody = document.getElementById('tbody-siswa');
-  tbody.innerHTML = '';
+  updateDropdownFilterKelasSiswa();
+  renderTabelSiswaAdmin();
+}
 
-  dataSiswaAdminCache.forEach(function(s, idx) {
+function updateDropdownFilterKelasSiswa() {
+  var sel = document.getElementById('filter-siswa-kelas');
+  if (!sel) return;
+  var prevVal = sel.value;
+  var kelasMap = new Map();
+  (dataSiswaAdminCache || []).forEach(function(s) {
+    var k = String(s.kelas || '').trim();
+    if (k && k !== '-') {
+      var kUp = k.toUpperCase();
+      if (!kelasMap.has(kUp)) kelasMap.set(kUp, k);
+    }
+  });
+  var sortedKelas = Array.from(kelasMap.values()).sort(function(a, b) {
+    return a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' });
+  });
+  sel.innerHTML = '<option value="">-- Semua Kelas (' + (dataSiswaAdminCache || []).length + ' Siswa) --</option>';
+  sortedKelas.forEach(function(k) {
+    var jml = (dataSiswaAdminCache || []).filter(function(s) {
+      return String(s.kelas || '').trim().toUpperCase() === k.toUpperCase();
+    }).length;
+    var opt = document.createElement('option');
+    opt.value = k;
+    opt.text = k + ' (' + jml + ' Siswa)';
+    sel.add(opt);
+  });
+  if (prevVal && kelasMap.has(prevVal.toUpperCase())) {
+    sel.value = kelasMap.get(prevVal.toUpperCase());
+  }
+}
+
+function renderTabelSiswaAdmin() {
+  var tbody = document.getElementById('tbody-siswa');
+  if (!tbody) return;
+  var sel = document.getElementById('filter-siswa-kelas');
+  var filterKelas = sel ? String(sel.value || '').trim().toUpperCase() : '';
+  var infoEl = document.getElementById('info-jumlah-siswa-kelas');
+
+  var filtered = (dataSiswaAdminCache || []).filter(function(s) {
+    if (!filterKelas) return true;
+    return String(s.kelas || '').trim().toUpperCase() === filterKelas;
+  });
+
+  if (infoEl) {
+    infoEl.innerText = filterKelas ? '(' + filtered.length + ' siswa di ' + sel.value + ')' : '(Total ' + filtered.length + ' siswa)';
+  }
+
+  tbody.innerHTML = '';
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">Tidak ada data siswa untuk kelas ini.</td></tr>';
+    return;
+  }
+
+  filtered.forEach(function(s) {
     var fotoSrc = s.foto ? konversiLinkDrive(s.foto) : 'https://www.w3schools.com/howto/img_avatar.png';
     var tr = document.createElement('tr');
     tr.innerHTML =
@@ -4024,7 +4082,7 @@ async function loadSiswaAdmin() {
       '<button type="button" class="adm-btn adm-btn-cyan adm-btn-sm btn-edit-sis"><i class="fa fa-edit"></i></button> ' +
       '<button type="button" class="adm-btn adm-btn-danger adm-btn-sm btn-del-sis"><i class="fa fa-trash"></i></button>' +
       '</td>';
-    tr.querySelector('.btn-edit-sis').onclick = function() { editSiswaAdmin(dataSiswaAdminCache[idx]); };
+    tr.querySelector('.btn-edit-sis').onclick = function() { editSiswaAdmin(s); };
     tr.querySelector('.btn-del-sis').onclick = function() { hapusSiswaAdmin(s.nisn); };
     tbody.appendChild(tr);
   });
